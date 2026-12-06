@@ -184,7 +184,7 @@ internal class NeonFluidRenderer(private val holder: SurfaceHolder) {
                 color = mix(color, cyan, smoothstep(0.48, 0.78, r.x) * 0.72);
                 color += pink * pow(max(0.0, 1.0 - abs(field - 0.52) * 9.0), 3.0) * 0.22;
                 color += cyan * ribbon * 0.12;
-                float vignette = smoothstep(1.1, 0.15, length(p * vec2(0.72, 0.85)));
+                float vignette = 1.0 - smoothstep(0.15, 1.1, length(p * vec2(0.72, 0.85)));
                 gl_FragColor = vec4(color * vignette, 1.0);
             }
         """
