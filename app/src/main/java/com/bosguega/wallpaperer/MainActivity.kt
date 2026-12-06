@@ -26,6 +26,8 @@ import com.bosguega.wallpaperer.wallpaper.NeonFluidWallpaperService
 class MainActivity : Activity() {
     private val pageColor = Color.rgb(8, 10, 24)
     private val mutedColor = Color.rgb(164, 172, 198)
+    private var galleryContent: View? = null
+    private var neonPreviewView: NeonPreviewView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -87,7 +89,8 @@ class MainActivity : Activity() {
             background = rounded(Color.rgb(19, 23, 43), 22)
             clipToOutline = true
         }
-        card.addView(NeonPreviewView(this), LinearLayout.LayoutParams(
+        neonPreviewView = NeonPreviewView(this)
+        card.addView(neonPreviewView, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(190)
         ))
         val details = LinearLayout(this).apply {
@@ -132,7 +135,18 @@ class MainActivity : Activity() {
             isFillViewport = true
             addView(content)
         }
+        galleryContent = scroll
         setContentView(scroll)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Repaint the gallery after returning from Android's external wallpaper preview.
+        galleryContent?.invalidate()
+        neonPreviewView?.apply {
+            alpha = 1f
+            invalidate()
+        }
     }
 
     private fun openWallpaperPreview() {
