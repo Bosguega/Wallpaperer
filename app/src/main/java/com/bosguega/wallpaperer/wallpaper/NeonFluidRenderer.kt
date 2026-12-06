@@ -99,10 +99,14 @@ internal class NeonFluidRenderer(private val holder: SurfaceHolder) {
 
             while (running) {
                 if (!visible || !holder.surface.isValid) {
-                    synchronized(visibilityLock) {
-                        while (running && (!visible || !holder.surface.isValid)) {
-                            visibilityLock.wait()
+                    try {
+                        synchronized(visibilityLock) {
+                            while (running && (!visible || !holder.surface.isValid)) {
+                                visibilityLock.wait()
+                            }
                         }
+                    } catch (_: InterruptedException) {
+                        if (!running) break
                     }
                     continue
                 }
