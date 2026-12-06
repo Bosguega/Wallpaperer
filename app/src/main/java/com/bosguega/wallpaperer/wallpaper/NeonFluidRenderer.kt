@@ -3,6 +3,7 @@ package com.bosguega.wallpaperer.wallpaper
 import android.opengl.EGL14
 import android.opengl.EGLExt
 import android.opengl.GLES20
+import android.util.Log
 import android.view.SurfaceHolder
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -52,6 +53,7 @@ internal class NeonFluidRenderer(private val holder: SurfaceHolder) {
             check(EGL14.eglInitialize(display, null, 0, null, 0)) { "EGL init failed" }
 
             val configAttrs = intArrayOf(
+                EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT,
                 EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
                 EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8,
                 EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8,
@@ -96,8 +98,8 @@ internal class NeonFluidRenderer(private val holder: SurfaceHolder) {
                 if (!EGL14.eglSwapBuffers(display, surface)) break
                 try { Thread.sleep(33) } catch (_: InterruptedException) { }
             }
-        } catch (_: Exception) {
-            // A failed GL surface is allowed to stop quietly; Android may recreate it.
+        } catch (error: Exception) {
+            Log.e("Wallpaperer", "Neon Fluid renderer failed", error);
         } finally {
             if (display != EGL14.EGL_NO_DISPLAY) {
                 EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
@@ -148,44 +150,37 @@ internal class NeonFluidRenderer(private val holder: SurfaceHolder) {
             uniform vec2 uResolution;
             uniform float uTime;
 
-            float hash(vec2 p) {
-                return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-            }
-            float noise(vec2 p) {
-                vec2 i = floor(p), f = fract(p);
-                f = f * f * (3.0 - 2.0 * f);
-                return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-                           mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-            }
-            float fbm(vec2 p) {
-                float value = 0.0, amplitude = 0.5;
-                for (int i = 0; i < 4; i++) {
-                    value += amplitude * noise(p);
-                    p = p * 2.03 + 17.1;
-                    amplitude *= 0.5;
-                }
-                return value;
-            }
             void main() {
                 vec2 uv = gl_FragCoord.xy / uResolution.xy;
                 vec2 p = (uv - 0.5) * vec2(uResolution.x / uResolution.y, 1.0);
-                float t = uTime * 0.075;
-                vec2 q = vec2(fbm(p * 2.2 + vec2(t, -t)),
-                              fbm(p * 2.2 + vec2(5.2, t * 0.8)));
-                vec2 r = vec2(fbm(p * 3.0 + 3.0 * q + vec2(1.7, 9.2) + t),
-                              fbm(p * 3.0 + 3.0 * q + vec2(8.3, 2.8) - t));
-                float field = fbm(p * 3.0 + 4.0 * r);
-                float ribbon = smoothstep(0.34, 0.72, field);
-                vec3 deep = vec3(0.008, 0.012, 0.035);
-                vec3 cyan = vec3(0.02, 0.72, 0.95);
-                vec3 violet = vec3(0.42, 0.12, 0.95);
-                vec3 pink = vec3(0.95, 0.12, 0.55);
-                vec3 color = mix(deep, violet, smoothstep(0.28, 0.78, field));
-                color = mix(color, cyan, smoothstep(0.48, 0.78, r.x) * 0.72);
-                color += pink * pow(max(0.0, 1.0 - abs(field - 0.52) * 9.0), 3.0) * 0.22;
-                color += cyan * ribbon * 0.12;
-                float vignette = 1.0 - smoothstep(0.15, 1.1, length(p * vec2(0.72, 0.85)));
-                gl_FragColor = vec4(color * vignette, 1.0);
+                float t = uTime * 0.22;
+
+                // Smooth trigonometric domain warping avoids the visible lattice
+                // artifacts that can appear with hash-based noise on mobile GPUs.
+                vec2 warp = vec2(
+                    sin(p.y * 2.1 + t) + cos(p.x * 1.4 - t * 0.7),
+                    cos(p.x * 1.8 - t * 0.8) - sin(p.y * 1.6 + t * 0.6)
+                );
+                vec2 flow = p * 2.0 + warp * 0.72;
+                float waveA = sin(flow.x * 1.7 + sin(flow.y * 1.35 + t) * 1.8);
+                float waveB = cos(flow.y * 1.9 - sin(flow.x * 1.25 - t * 0.8) * 1.6);
+                float waveC = sin((flow.x + flow.y) * 1.15 + sin(flow.x * 0.8 + t * 0.55));
+                float field = (waveA + waveB + waveC) / 3.0;
+
+                float cyanBand = smoothstep(-0.12, 0.72, field);
+                float pinkBand = pow(max(0.0, 1.0 - abs(field - 0.08) * 3.2), 3.0);
+                vec3 deep = vec3(0.006, 0.010, 0.030);
+                vec3 violet = vec3(0.30, 0.055, 0.78);
+                vec3 cyan = vec3(0.015, 0.66, 0.92);
+                vec3 pink = vec3(0.92, 0.075, 0.42);
+
+                vec3 color = mix(deep, violet, smoothstep(-0.75, 0.45, field));
+                color = mix(color, cyan, cyanBand * 0.72);
+                color += pink * pinkBand * 0.34;
+
+                float glow = 1.0 - smoothstep(0.35, 1.25, length(p * vec2(0.72, 0.88)));
+                color *= 0.58 + glow * 0.42;
+                gl_FragColor = vec4(color, 1.0);
             }
         """
     }
