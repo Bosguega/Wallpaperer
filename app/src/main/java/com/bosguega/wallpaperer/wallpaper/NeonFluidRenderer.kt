@@ -19,6 +19,7 @@ internal class NeonFluidRenderer(private val holder: SurfaceHolder) {
     @Volatile private var visible = true
     @Volatile private var width = 1
     @Volatile private var height = 1
+    private val visibilityLock = Object()
     private var thread: Thread? = null
 
     fun start() {
@@ -32,14 +33,30 @@ internal class NeonFluidRenderer(private val holder: SurfaceHolder) {
         height = max(1, h)
     }
 
-    fun pause() { visible = false }
-    fun resume() { visible = true }
+    fun pause() {
+        visible = false
+    }
+
+    fun resume() {
+        visible = true
+        synchronized(visibilityLock) {
+            visibilityLock.notifyAll()
+        }
+    }
 
     fun stop() {
         running = false
-        thread?.interrupt()
-        if (Thread.currentThread() !== thread) thread?.join(1000)
-        thread = null
+        synchronized(visibilityLock) {
+            visibilityLock.notifyAll()
+        }
+        val renderThread = thread ?: return
+        renderThread.interrupt()
+        if (Thread.currentThread() !== renderThread) {
+            renderThread.join(2000)
+        }
+        if (!renderThread.isAlive) {
+            thread = null
+        }
     }
 
     private fun renderLoop() {
@@ -82,7 +99,11 @@ internal class NeonFluidRenderer(private val holder: SurfaceHolder) {
 
             while (running) {
                 if (!visible || !holder.surface.isValid) {
-                    try { Thread.sleep(150) } catch (_: InterruptedException) { }
+                    synchronized(visibilityLock) {
+                        while (running && (!visible || !holder.surface.isValid)) {
+                            visibilityLock.wait()
+                        }
+                    }
                     continue
                 }
                 GLES20.glViewport(0, 0, width, height)
@@ -102,8 +123,11 @@ internal class NeonFluidRenderer(private val holder: SurfaceHolder) {
             Log.e("Wallpaperer", "Neon Fluid renderer failed", error);
         } finally {
             if (display != EGL14.EGL_NO_DISPLAY) {
+                // Delete GL resources while their context is still current.
+                if (program != 0 && context != EGL14.EGL_NO_CONTEXT) {
+                    GLES20.glDeleteProgram(program)
+                }
                 EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
-                if (program != 0) GLES20.glDeleteProgram(program)
                 if (surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, surface)
                 if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context)
                 EGL14.eglTerminate(display)
