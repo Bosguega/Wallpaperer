@@ -89,8 +89,9 @@ class MainActivity : Activity() {
             background = rounded(Color.rgb(19, 23, 43), 22)
             clipToOutline = true
         }
-        neonPreviewView = NeonPreviewView(this)
-        card.addView(neonPreviewView, LinearLayout.LayoutParams(
+        val preview = NeonPreviewView(this)
+        neonPreviewView = preview
+        card.addView(preview, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(190)
         ))
         val details = LinearLayout(this).apply {
