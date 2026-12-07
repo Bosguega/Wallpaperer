@@ -115,7 +115,7 @@ internal class ThunderstormRenderer(private val holder: SurfaceHolder, private v
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
                 EGLExt.eglPresentationTimeANDROID(display, surface, System.nanoTime())
                 if (!EGL14.eglSwapBuffers(display, surface)) break
-                try { Thread.sleep(33) } catch (_: InterruptedException) { }
+                try { Thread.sleep(40) } catch (_: InterruptedException) { }
             }
         } catch (error: Exception) {
             Log.e("Wallpaperer", "Thunderstorm renderer failed", error)
@@ -178,7 +178,7 @@ internal class ThunderstormRenderer(private val holder: SurfaceHolder, private v
             float fbm(vec2 p) {
                 float v = 0.0;
                 float a = 0.5;
-                for (int i = 0; i < 4; i++) {
+                for (int i = 0; i < 2; i++) {
                     v += a * noise(p);
                     p = p * 2.03 + vec2(11.3, 7.1);
                     a *= 0.5;
@@ -200,9 +200,9 @@ internal class ThunderstormRenderer(private val holder: SurfaceHolder, private v
                 float y0 = 0.88 - hash(vec2(seed, 6.0)) * 0.07;
                 float y1 = 0.10 + hash(vec2(seed, 7.0)) * 0.14;
                 vec2 previous = vec2(x0, y0);
-                for (int i = 1; i <= 9; i++) {
+                for (int i = 1; i <= 3; i++) {
                     float fi = float(i);
-                    float f = fi / 9.0;
+                    float f = fi / 6.0;
                     float y = mix(y0, y1, f);
                     float x = x0 + (hash(vec2(seed + fi * 7.13, 3.0)) - 0.5) * 0.30 * (0.30 + f);
                     vec2 next = vec2(x, y);
@@ -216,7 +216,7 @@ internal class ThunderstormRenderer(private val holder: SurfaceHolder, private v
                 // Forks split away from the main channel and dissolve at their tips.
                 for (int i = 1; i <= 6; i++) {
                     float fi = float(i);
-                    float f = fi / 7.0;
+                    float f = fi / 4.0;
                     float ax = x0 + (hash(vec2(seed + fi * 5.7, 4.0)) - 0.5) * 0.30;
                     float ay = mix(y0, y1, 0.25 + f * 0.55);
                     float active = 1.0 - smoothstep(progress - 0.10, progress + 0.05, f);
@@ -254,7 +254,7 @@ internal class ThunderstormRenderer(private val holder: SurfaceHolder, private v
                 float seed = strikeId + 17.0;
 
                 float energy = bolt(p, seed, progress, fade);
-                energy += bolt(p, seed + 37.0, 1.18, restrike);
+                energy += bolt(p, seed + 37.0, 1.18, restrike * 0.0);
 
                 // Storm sky with a drifting cloud deck; the lightning flashes it from inside.
                 vec3 color = vec3(0.008, 0.010, 0.022);
