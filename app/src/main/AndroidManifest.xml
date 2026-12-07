@@ -9,30 +9,30 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:theme="@android:style/Theme.Material.NoActionBar">
-        <activity
-            android:name=".MainActivity"
-            android:exported="true">
+        <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <activity
-            android:name=".NeonFluidSettingsActivity"
-            android:exported="false" />
+        <activity android:name=".NeonFluidSettingsActivity" android:exported="false" />
+        <activity android:name=".AuroraSettingsActivity" android:exported="false" />
 
         <service
             android:name=".wallpaper.NeonFluidWallpaperService"
             android:label="Neon Fluid"
             android:permission="android.permission.BIND_WALLPAPER"
             android:exported="true">
-            <intent-filter>
-                <action android:name="android.service.wallpaper.WallpaperService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.service.wallpaper"
-                android:resource="@xml/neon_fluid_wallpaper" />
+            <intent-filter><action android:name="android.service.wallpaper.WallpaperService" /></intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/neon_fluid_wallpaper" />
+        </service>
+        <service
+            android:name=".wallpaper.AuroraWallpaperService"
+            android:label="Aurora Boreal"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:exported="true">
+            <intent-filter><action android:name="android.service.wallpaper.WallpaperService" /></intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/aurora_wallpaper" />
         </service>
     </application>
 </manifest>
