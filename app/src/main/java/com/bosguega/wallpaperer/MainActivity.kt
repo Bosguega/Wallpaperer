@@ -205,9 +205,6 @@ class MainActivity : Activity() {
                 canvas.drawPath(path, paint)
                 paint.shader = null
             }
-            paint.style = Paint.Style.FILL
-            paint.color = Color.argb(22, 255, 255, 255)
-            canvas.drawRoundRect(RectF(w * .04f, h * .08f, w * .96f, h * .92f), dp(18).toFloat(), dp(18).toFloat(), paint)
         }
 
         private fun dp(value: Int) = (value * resources.displayMetrics.density)
