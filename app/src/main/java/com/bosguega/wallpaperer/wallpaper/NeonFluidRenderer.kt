@@ -1,5 +1,7 @@
 package com.bosguega.wallpaperer.wallpaper
 
+import android.content.Context
+import android.graphics.Color
 import android.opengl.EGL14
 import android.opengl.EGLExt
 import android.opengl.GLES20
@@ -14,7 +16,7 @@ import kotlin.math.max
  * Small EGL renderer for the live wallpaper surface.
  * Rendering pauses whenever Android hides the wallpaper.
  */
-internal class NeonFluidRenderer(private val holder: SurfaceHolder) {
+internal class NeonFluidRenderer(private val holder: SurfaceHolder, private val context: Context) {
     @Volatile private var running = false
     @Volatile private var visible = true
     @Volatile private var width = 1
@@ -94,6 +96,14 @@ internal class NeonFluidRenderer(private val holder: SurfaceHolder) {
             val position = GLES20.glGetAttribLocation(program, "aPosition")
             val resolution = GLES20.glGetUniformLocation(program, "uResolution")
             val time = GLES20.glGetUniformLocation(program, "uTime")
+            val speed = GLES20.glGetUniformLocation(program, "uSpeed")
+            val intensity = GLES20.glGetUniformLocation(program, "uIntensity")
+            val primary = GLES20.glGetUniformLocation(program, "uPrimary")
+            val secondary = GLES20.glGetUniformLocation(program, "uSecondary")
+            val accent = GLES20.glGetUniformLocation(program, "uAccent")
+            val palette = NeonFluidSettings.PALETTES[NeonFluidSettings.paletteIndex(context)]
+            val speedFactor = NeonFluidSettings.speedMultiplier(context)
+            val intensityFactor = NeonFluidSettings.intensityMultiplier(context)
             val vertices = floatBuffer(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
             val start = System.nanoTime()
 
@@ -118,6 +128,11 @@ internal class NeonFluidRenderer(private val holder: SurfaceHolder) {
                 GLES20.glUniform2f(resolution, width.toFloat(), height.toFloat())
                 val elapsed = (System.nanoTime() - start) / 1_000_000_000f
                 GLES20.glUniform1f(time, elapsed)
+                GLES20.glUniform1f(speed, speedFactor)
+                GLES20.glUniform1f(intensity, intensityFactor)
+                setColorUniform(primary, palette.primary)
+                setColorUniform(secondary, palette.secondary)
+                setColorUniform(accent, palette.accent)
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
                 EGLExt.eglPresentationTimeANDROID(display, surface, System.nanoTime())
                 if (!EGL14.eglSwapBuffers(display, surface)) break
@@ -137,6 +152,15 @@ internal class NeonFluidRenderer(private val holder: SurfaceHolder) {
                 EGL14.eglTerminate(display)
             }
         }
+    }
+
+    private fun setColorUniform(location: Int, color: Int) {
+        GLES20.glUniform3f(
+            location,
+            Color.red(color) / 255f,
+            Color.green(color) / 255f,
+            Color.blue(color) / 255f
+        )
     }
 
     private fun floatBuffer(values: FloatArray): FloatBuffer =
@@ -177,11 +201,16 @@ internal class NeonFluidRenderer(private val holder: SurfaceHolder) {
             precision highp float;
             uniform vec2 uResolution;
             uniform float uTime;
+            uniform float uSpeed;
+            uniform float uIntensity;
+            uniform vec3 uPrimary;
+            uniform vec3 uSecondary;
+            uniform vec3 uAccent;
 
             void main() {
                 vec2 uv = gl_FragCoord.xy / uResolution.xy;
                 vec2 p = (uv - 0.5) * vec2(uResolution.x / uResolution.y, 1.0);
-                float t = uTime * 0.22;
+                float t = uTime * 0.22 * uSpeed;
 
                 // Smooth trigonometric domain warping avoids the visible lattice
                 // artifacts that can appear with hash-based noise on mobile GPUs.
@@ -198,16 +227,12 @@ internal class NeonFluidRenderer(private val holder: SurfaceHolder) {
                 float cyanBand = smoothstep(-0.12, 0.72, field);
                 float pinkBand = pow(max(0.0, 1.0 - abs(field - 0.08) * 3.2), 3.0);
                 vec3 deep = vec3(0.006, 0.010, 0.030);
-                vec3 violet = vec3(0.30, 0.055, 0.78);
-                vec3 cyan = vec3(0.015, 0.66, 0.92);
-                vec3 pink = vec3(0.92, 0.075, 0.42);
-
-                vec3 color = mix(deep, violet, smoothstep(-0.75, 0.45, field));
-                color = mix(color, cyan, cyanBand * 0.72);
-                color += pink * pinkBand * 0.34;
+                vec3 color = mix(deep, uPrimary, smoothstep(-0.75, 0.45, field));
+                color = mix(color, uSecondary, cyanBand * 0.72);
+                color += uAccent * pinkBand * 0.34;
 
                 float glow = 1.0 - smoothstep(0.35, 1.25, length(p * vec2(0.72, 0.88)));
-                color *= 0.58 + glow * 0.42;
+                color *= (0.58 + glow * 0.42) * uIntensity;
                 gl_FragColor = vec4(color, 1.0);
             }
         """
