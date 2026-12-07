@@ -257,9 +257,9 @@ class MainActivity : Activity() {
                 lineTo(w * .86f, h * .29f); lineTo(w * 1.04f, h * .37f)
             }
             paint.style = Paint.Style.STROKE; paint.strokeCap = Paint.Cap.ROUND; paint.strokeJoin = Paint.Join.ROUND
-            paint.color = Color.argb(55, 65, 155, 255); paint.strokeWidth = dp(12).toFloat()
+            paint.color = Color.argb(55, 65, 155, 255); paint.strokeWidth = dp(12f)
             canvas.drawPath(path, paint)
-            paint.color = Color.argb(160, 85, 175, 255); paint.strokeWidth = dp(4).toFloat()
+            paint.color = Color.argb(160, 85, 175, 255); paint.strokeWidth = dp(4f)
             canvas.drawPath(path, paint)
             paint.color = Color.rgb(225, 245, 255); paint.strokeWidth = dp(1.7f).toFloat()
             canvas.drawPath(path, paint)
