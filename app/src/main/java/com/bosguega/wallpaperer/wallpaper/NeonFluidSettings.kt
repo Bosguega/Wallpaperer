@@ -17,7 +17,7 @@ internal object NeonFluidSettings {
     )
 
     val PALETTES = listOf(
-        Palette("Oceano", Color.rgb(91, 75, 255), Color.rgb(18, 184, 232), Color.rgb(255, 48, 190)),
+        Palette("Oceano", Color.rgb(77, 14, 199), Color.rgb(4, 168, 235), Color.rgb(235, 19, 107)),
         Palette("Aurora", Color.rgb(12, 112, 100), Color.rgb(36, 214, 160), Color.rgb(145, 255, 190)),
         Palette("Pôr do sol", Color.rgb(170, 55, 100), Color.rgb(255, 138, 61), Color.rgb(255, 63, 145)),
         Palette("Violeta", Color.rgb(100, 45, 160), Color.rgb(168, 85, 247), Color.rgb(236, 72, 153))
