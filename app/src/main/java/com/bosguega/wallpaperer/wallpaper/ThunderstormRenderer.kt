@@ -254,7 +254,6 @@ internal class ThunderstormRenderer(private val holder: SurfaceHolder, private v
                 float seed = strikeId + 17.0;
 
                 float energy = bolt(p, seed, progress, fade);
-                energy += bolt(p, seed + 37.0, 1.18, restrike * 0.0);
 
                 // Storm sky with a drifting cloud deck; the lightning flashes it from inside.
                 vec3 color = vec3(0.008, 0.010, 0.022);
