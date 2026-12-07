@@ -201,8 +201,7 @@ internal class ThunderstormRenderer(private val holder: SurfaceHolder, private v
 
             void main() {
                 vec2 uv = gl_FragCoord.xy / uResolution.xy;
-                float aspect = uResolution.x / uResolution.y;
-                vec2 p = vec2((uv.x - 0.5) * aspect, uv.y);
+                vec2 p = uv;
                 float cycle = uTime * (0.13 + uSpeed * 0.055);
                 float strikeId = floor(cycle);
                 float phase = fract(cycle);
