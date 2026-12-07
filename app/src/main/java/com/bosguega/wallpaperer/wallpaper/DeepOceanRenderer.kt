@@ -16,6 +16,7 @@ internal class DeepOceanRenderer(private val holder: SurfaceHolder, private val 
     @Volatile private var visible = true
     @Volatile private var width = 1
     @Volatile private var height = 1
+    @Volatile private var xOffset = 0f
     private val visibilityLock = Object()
     private var thread: Thread? = null
 
@@ -25,6 +26,7 @@ internal class DeepOceanRenderer(private val holder: SurfaceHolder, private val 
         thread = Thread(::renderLoop, "Wallpaperer-DeepOcean-GL").also { it.start() }
     }
     fun resize(w: Int, h: Int) { width = max(1, w); height = max(1, h) }
+    fun setOffset(x: Float) { xOffset = x }
     fun pause() { visible = false }
     fun resume() {
         visible = true
@@ -70,24 +72,34 @@ internal class DeepOceanRenderer(private val holder: SurfaceHolder, private val 
             val time = GLES20.glGetUniformLocation(program, "uTime")
             val speed = GLES20.glGetUniformLocation(program, "uSpeed")
             val intensity = GLES20.glGetUniformLocation(program, "uIntensity")
+            val offset = GLES20.glGetUniformLocation(program, "uOffset")
             val low = GLES20.glGetUniformLocation(program, "uLow")
             val mid = GLES20.glGetUniformLocation(program, "uMid")
             val high = GLES20.glGetUniformLocation(program, "uHigh")
-            val palette = DeepOceanSettings.PALETTES[DeepOceanSettings.paletteIndex(appContext)]
-            val speedFactor = DeepOceanSettings.speedMultiplier(appContext)
-            val intensityFactor = DeepOceanSettings.intensityMultiplier(appContext)
+            var palette = DeepOceanSettings.PALETTES[DeepOceanSettings.paletteIndex(appContext)]
+            var speedFactor = DeepOceanSettings.speedMultiplier(appContext)
+            var intensityFactor = DeepOceanSettings.intensityMultiplier(appContext)
+            var reloadSettings = false
             val vertices = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
                 .apply { put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)); position(0) }
             val start = System.nanoTime()
 
             while (running) {
                 if (!visible || !holder.surface.isValid) {
+                    reloadSettings = true
                     try {
                         synchronized(visibilityLock) {
                             while (running && (!visible || !holder.surface.isValid)) visibilityLock.wait()
                         }
                     } catch (_: InterruptedException) { if (!running) break }
                     continue
+                }
+                if (reloadSettings) {
+                    // Re-read preferences so changes made in the settings screen apply live.
+                    palette = DeepOceanSettings.PALETTES[DeepOceanSettings.paletteIndex(appContext)]
+                    speedFactor = DeepOceanSettings.speedMultiplier(appContext)
+                    intensityFactor = DeepOceanSettings.intensityMultiplier(appContext)
+                    reloadSettings = false
                 }
                 GLES20.glViewport(0, 0, width, height)
                 GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
@@ -98,6 +110,7 @@ internal class DeepOceanRenderer(private val holder: SurfaceHolder, private val 
                 GLES20.glUniform1f(time, (System.nanoTime() - start) / 1_000_000_000f)
                 GLES20.glUniform1f(speed, speedFactor)
                 GLES20.glUniform1f(intensity, intensityFactor)
+                GLES20.glUniform1f(offset, xOffset)
                 setColor(low, palette.low); setColor(mid, palette.mid); setColor(high, palette.high)
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
                 EGLExt.eglPresentationTimeANDROID(display, surface, System.nanoTime())
@@ -150,80 +163,101 @@ internal class DeepOceanRenderer(private val holder: SurfaceHolder, private val 
             uniform vec3 uLow;
             uniform vec3 uMid;
             uniform vec3 uHigh;
+            uniform float uOffset;
 
             float hash(vec2 p) {
                 return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
             }
 
-            float jelly(vec2 p, vec2 center, float scale, float phase, out float tentacles) {
-                vec2 q = (p - center) / scale;
-                float dome = length(vec2(q.x / 0.095, (q.y - 0.012) / 0.060));
-                float body = (1.0 - smoothstep(0.78, 1.04, dome)) * smoothstep(-0.045, -0.012, q.y);
-                float glow = exp(-dome * dome * 1.7) * smoothstep(-0.055, -0.005, q.y);
-                tentacles = 0.0;
-                float y = -q.y;
-                if (q.y < -0.035 && q.y > -0.23) {
-                    float fade = (1.0 - smoothstep(-0.075, -0.035, q.y)) * smoothstep(-0.23, -0.18, q.y);
-                    float d1 = abs(q.x - sin(y * 17.0 + phase) * 0.014);
-                    float d2 = abs(q.x - 0.025 - sin(y * 13.0 + phase + 1.7) * 0.012);
-                    float d3 = abs(q.x + 0.026 - sin(y * 15.0 + phase + 3.1) * 0.010);
-                    tentacles = (1.0 - smoothstep(0.0025, 0.006, min(d1, min(d2, d3)))) * fade;
-                }
-                return max(body, glow * 0.38);
-            }
+            // One jellyfish in isotropic screen space (x unit == y unit == screen height).
+            // The bell contracts on each pulse and the tentacles trail behind it.
+            vec3 drawJelly(vec2 pp, vec2 center, float scale, float phase) {
+                float pulse = 0.5 + 0.5 * sin(phase);
+                float sx = 1.0 - 0.16 * pulse;
+                float sy = 1.0 + 0.10 * pulse;
+                vec2 q = (pp - center) / scale;
+                vec2 d = vec2(q.x / (0.066 * sx), (q.y - 0.010) / (0.056 * sy));
+                float dome = length(d);
+                float body = (1.0 - smoothstep(0.74, 1.02, dome)) * smoothstep(-0.14, -0.004, q.y);
+                float rim = (1.0 - smoothstep(0.018, 0.050, abs(dome - 0.84))) * smoothstep(-0.10, -0.010, q.y);
+                float innerGlow = exp(-dome * dome * 2.2) * smoothstep(-0.06, 0.012, q.y);
 
-            vec3 drawJelly(vec2 p, vec2 center, float scale, float phase) {
-                float strands;
-                float body = jelly(p, center, scale, phase, strands);
-                vec2 q = (p - center) / scale;
-                float dome = length(vec2(q.x / 0.095, (q.y - 0.012) / 0.060));
-                float rim = (1.0 - smoothstep(0.015, 0.045, abs(dome - 0.82))) * smoothstep(-0.05, -0.015, q.y);
-                vec3 c = uLow * body * 0.9;
-                c += uMid * (body * 0.85 + strands * 0.48);
-                c += uHigh * (rim * 0.55 + strands * 0.18);
-                c += uHigh * exp(-dome * dome * 3.0) * body * 0.65;
+                float tentacles = 0.0;
+                if (q.y < -0.02 && q.y > -0.32) {
+                    float fadeT = (1.0 - smoothstep(-0.055, -0.020, q.y)) * smoothstep(-0.32, -0.22, q.y);
+                    float w = -q.y;
+                    float sway = phase * 5.0;
+                    float d1 = abs(q.x + 0.004 - sin(w * 24.0 - sway) * 0.017);
+                    float d2 = abs(q.x - 0.018 - sin(w * 20.0 - sway + 1.9) * 0.013);
+                    float d3 = abs(q.x + 0.020 - sin(w * 22.0 - sway + 3.6) * 0.011);
+                    float d4 = abs(q.x + 0.001 - sin(w * 27.0 - sway + 5.2) * 0.012);
+                    tentacles = (1.0 - smoothstep(0.0022, 0.0058, min(min(d1, d2), min(d3, d4)))) * fadeT;
+                }
+
+                vec3 c = uLow * body * 0.75;
+                c += uMid * (body * 0.90 + tentacles * 0.55);
+                c += uHigh * (rim * 0.60 + innerGlow * 0.70 + tentacles * 0.20);
                 return c;
             }
 
             void main() {
                 vec2 uv = gl_FragCoord.xy / uResolution.xy;
                 float aspect = uResolution.x / uResolution.y;
-                vec2 p = vec2((uv.x - 0.5) * aspect, uv.y);
-                float t = uTime * uSpeed * 0.10;
+                vec2 pp = vec2((uv.x - 0.5 - (uOffset - 0.5) * 0.12) * aspect, uv.y);
+                float tt = uTime * 0.30 * uSpeed;
 
-                // Deep-water gradient with slow, soft shafts of light.
+                // Brighter deep-water gradient so the scene reads on any panel.
                 float depth = smoothstep(0.0, 1.0, uv.y);
-                vec3 color = mix(vec3(0.0015, 0.006, 0.018), vec3(0.006, 0.045, 0.085), depth);
-                float shafts = 0.5 + 0.5 * sin(p.x * 5.0 + sin(uv.y * 5.0 - t) * 1.4 + t * 0.3);
-                shafts *= 1.0 - smoothstep(0.12, 0.95, uv.y);
-                color += uLow * shafts * 0.045 * uIntensity;
+                vec3 color = mix(vec3(0.004, 0.016, 0.046), vec3(0.012, 0.080, 0.150), depth);
 
-                // Slow caustic ripples, kept subtle so the creatures remain the focus.
-                float caustic = sin(p.x * 15.0 + sin(uv.y * 10.0 + t) * 2.0 + t * 0.4)
-                              * sin(uv.y * 22.0 - p.x * 4.0 + t * 0.25);
-                color += uMid * pow(max(caustic, 0.0), 7.0) * 0.075 * uIntensity;
+                // Sweeping shafts of light from the surface.
+                float shafts = 0.5 + 0.5 * sin(pp.x * 4.2 + sin(uv.y * 4.0 - tt * 1.6) * 1.6 + tt * 0.9);
+                shafts *= 1.0 - smoothstep(0.10, 0.95, uv.y);
+                color += uLow * shafts * 0.12 * uIntensity;
 
-                // Three drifting jellyfish at different depths and sizes.
-                float drift = t * 0.11;
-                vec2 j1 = vec2(-0.22 * aspect + sin(t * 0.55) * 0.035, 0.34 + mod(drift, 1.25));
-                vec2 j2 = vec2(0.18 * aspect + sin(t * 0.38 + 2.0) * 0.045, 0.72 + mod(drift * 0.72, 1.3));
-                vec2 j3 = vec2(0.02 * aspect + sin(t * 0.46 + 4.0) * 0.025, 0.12 + mod(drift * 0.52, 1.35));
-                color += drawJelly(p, j1, 1.0, t * 1.4) * uIntensity;
-                color += drawJelly(p, j2, 0.72, t * 1.1 + 2.0) * uIntensity * 0.78;
-                color += drawJelly(p, j3, 0.55, t * 1.25 + 4.0) * uIntensity * 0.58;
+                // Soft caustic ripples.
+                float caustic = sin(pp.x * 13.0 + sin(uv.y * 9.0 + tt * 1.5) * 2.2 + tt * 1.2)
+                              * sin(uv.y * 18.0 - pp.x * 5.0 + tt * 0.8);
+                color += uMid * pow(max(caustic, 0.0), 4.0) * 0.10 * uIntensity;
 
-                // Fine suspended particles, distributed in a stable grid and drifting upward.
-                vec2 cell = vec2(uv.x * 42.0, uv.y * 26.0 + t * 0.22);
-                vec2 id = floor(cell);
-                vec2 f = fract(cell) - 0.5;
-                float rnd = hash(id);
-                vec2 offset = vec2(hash(id + 4.2) - 0.5, hash(id + 8.7) - 0.5) * 0.72;
-                float particle = (1.0 - smoothstep(0.012, 0.035, length(f - offset))) * step(0.84, rnd);
-                color += uHigh * particle * 0.42 * uIntensity;
+                // Three jellyfish rising from below the frame, fading in and out at both ends
+                // of the cycle instead of teleporting, pulsing as they climb.
+                float drift = tt * 0.38;
+                float pulseBase = tt * 7.0;
+                float c1 = mod(drift, 1.0);
+                float c2 = mod(drift * 0.80 + 0.45, 1.0);
+                float c3 = mod(drift * 0.62 + 0.72, 1.0);
+                float fade1 = smoothstep(0.0, 0.10, c1) * (1.0 - smoothstep(0.90, 1.0, c1));
+                float fade2 = smoothstep(0.0, 0.10, c2) * (1.0 - smoothstep(0.90, 1.0, c2));
+                float fade3 = smoothstep(0.0, 0.10, c3) * (1.0 - smoothstep(0.90, 1.0, c3));
+                vec2 j1 = vec2(-0.20 * aspect + sin(tt * 0.50) * 0.045, mix(-0.10, 1.12, c1));
+                vec2 j2 = vec2(0.17 * aspect + sin(tt * 0.34 + 2.1) * 0.055, mix(-0.10, 1.12, c2));
+                vec2 j3 = vec2(0.01 * aspect + sin(tt * 0.44 + 4.2) * 0.035, mix(-0.10, 1.12, c3));
+                color += drawJelly(pp, j1, 1.00, pulseBase) * uIntensity * fade1;
+                color += drawJelly(pp, j2, 0.74, pulseBase * 0.86 + 2.4) * uIntensity * 0.80 * fade2;
+                color += drawJelly(pp, j3, 0.55, pulseBase * 1.15 + 4.8) * uIntensity * 0.62 * fade3;
 
-                // A soft blue halo near the distant upper water.
-                float haze = exp(-pow((uv.y - 0.88) / 0.24, 2.0));
-                color += uLow * haze * 0.055;
+                // Two layers of suspended particles drifting upward.
+                vec2 cellA = vec2(pp.x * 30.0, uv.y * 30.0 + tt * 2.0);
+                vec2 idA = floor(cellA);
+                vec2 fA = fract(cellA) - 0.5;
+                float rndA = hash(idA);
+                vec2 offA = vec2(hash(idA + 4.2) - 0.5, hash(idA + 8.7) - 0.5) * 0.70;
+                float pA = (1.0 - smoothstep(0.015, 0.050, length(fA - offA))) * step(0.80, rndA);
+                color += uHigh * pA * 0.32 * uIntensity;
+
+                vec2 cellB = vec2(pp.x * 62.0, uv.y * 62.0 + tt * 3.5);
+                vec2 idB = floor(cellB);
+                vec2 fB = fract(cellB) - 0.5;
+                float rndB = hash(idB + 3.9);
+                vec2 offB = vec2(hash(idB + 6.1) - 0.5, hash(idB + 9.4) - 0.5) * 0.70;
+                float pB = (1.0 - smoothstep(0.010, 0.034, length(fB - offB))) * step(0.85, rndB);
+                color += uHigh * pB * 0.20 * uIntensity;
+
+                // Halo near the distant upper water.
+                float haze = exp(-pow((uv.y - 0.90) / 0.22, 2.0));
+                color += uLow * haze * 0.10;
+
                 gl_FragColor = vec4(color, 1.0);
             }
         """

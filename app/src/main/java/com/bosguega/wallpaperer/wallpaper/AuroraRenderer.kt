@@ -16,6 +16,7 @@ internal class AuroraRenderer(private val holder: SurfaceHolder, private val app
     @Volatile private var visible = true
     @Volatile private var width = 1
     @Volatile private var height = 1
+    @Volatile private var xOffset = 0f
     private val visibilityLock = Object()
     private var thread: Thread? = null
 
@@ -25,6 +26,7 @@ internal class AuroraRenderer(private val holder: SurfaceHolder, private val app
         thread = Thread(::renderLoop, "Wallpaperer-Aurora-GL").also { it.start() }
     }
     fun resize(w: Int, h: Int) { width = max(1, w); height = max(1, h) }
+    fun setOffset(x: Float) { xOffset = x }
     fun pause() { visible = false }
     fun resume() {
         visible = true
@@ -70,24 +72,34 @@ internal class AuroraRenderer(private val holder: SurfaceHolder, private val app
             val time = GLES20.glGetUniformLocation(program, "uTime")
             val speed = GLES20.glGetUniformLocation(program, "uSpeed")
             val intensity = GLES20.glGetUniformLocation(program, "uIntensity")
+            val offset = GLES20.glGetUniformLocation(program, "uOffset")
             val low = GLES20.glGetUniformLocation(program, "uLow")
             val mid = GLES20.glGetUniformLocation(program, "uMid")
             val high = GLES20.glGetUniformLocation(program, "uHigh")
-            val palette = AuroraSettings.PALETTES[AuroraSettings.paletteIndex(appContext)]
-            val speedFactor = AuroraSettings.speedMultiplier(appContext)
-            val intensityFactor = AuroraSettings.intensityMultiplier(appContext)
+            var palette = AuroraSettings.PALETTES[AuroraSettings.paletteIndex(appContext)]
+            var speedFactor = AuroraSettings.speedMultiplier(appContext)
+            var intensityFactor = AuroraSettings.intensityMultiplier(appContext)
+            var reloadSettings = false
             val vertices = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
                 .apply { put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)); position(0) }
             val start = System.nanoTime()
 
             while (running) {
                 if (!visible || !holder.surface.isValid) {
+                    reloadSettings = true
                     try {
                         synchronized(visibilityLock) {
                             while (running && (!visible || !holder.surface.isValid)) visibilityLock.wait()
                         }
                     } catch (_: InterruptedException) { if (!running) break }
                     continue
+                }
+                if (reloadSettings) {
+                    // Re-read preferences so changes made in the settings screen apply live.
+                    palette = AuroraSettings.PALETTES[AuroraSettings.paletteIndex(appContext)]
+                    speedFactor = AuroraSettings.speedMultiplier(appContext)
+                    intensityFactor = AuroraSettings.intensityMultiplier(appContext)
+                    reloadSettings = false
                 }
                 GLES20.glViewport(0, 0, width, height)
                 GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
@@ -98,6 +110,7 @@ internal class AuroraRenderer(private val holder: SurfaceHolder, private val app
                 GLES20.glUniform1f(time, (System.nanoTime() - start) / 1_000_000_000f)
                 GLES20.glUniform1f(speed, speedFactor)
                 GLES20.glUniform1f(intensity, intensityFactor)
+                GLES20.glUniform1f(offset, xOffset)
                 setColor(low, palette.low); setColor(mid, palette.mid); setColor(high, palette.high)
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
                 EGLExt.eglPresentationTimeANDROID(display, surface, System.nanoTime())
@@ -150,6 +163,11 @@ internal class AuroraRenderer(private val holder: SurfaceHolder, private val app
             uniform vec3 uLow;
             uniform vec3 uMid;
             uniform vec3 uHigh;
+            uniform float uOffset;
+
+            float hash(vec2 p) {
+                return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+            }
 
             float ribbon(float y, float center, float width) {
                 float d = (y - center) / width;
@@ -158,46 +176,68 @@ internal class AuroraRenderer(private val holder: SurfaceHolder, private val app
 
             void main() {
                 vec2 uv = gl_FragCoord.xy / uResolution.xy;
-                float t = uTime * 0.13 * uSpeed;
                 float aspect = uResolution.x / uResolution.y;
-                float x = (uv.x - 0.5) * aspect;
+                float t = uTime * 0.30 * uSpeed;
+                float x = (uv.x - 0.5) * aspect - (uOffset - 0.5) * 0.10;
 
-                // Three separate, narrow curtains with independently moving folds.
-                float wave1 = sin(x * 2.8 + t * 0.65 + sin(x * 1.7 - t * 0.3) * 0.8);
-                float wave2 = sin(x * 4.1 - t * 0.48 + sin(x * 2.1 + t * 0.25) * 0.65);
-                float wave3 = sin(x * 2.0 + t * 0.32 + sin(x * 3.0 - t * 0.2) * 0.45);
-                float c1 = 0.62 + wave1 * 0.055;
-                float c2 = 0.54 + wave2 * 0.045;
-                float c3 = 0.70 + wave3 * 0.035;
+                // The whole curtain field sways organically before shaping.
+                float sway = sin(uv.y * 2.6 - t * 0.55) * 0.14 + sin(uv.y * 5.3 + t * 0.85) * 0.06;
+                float wx = x + sway;
 
-                float r1 = ribbon(uv.y, c1, 0.020);
-                float r2 = ribbon(uv.y, c2, 0.016);
-                float r3 = ribbon(uv.y, c3, 0.013);
-                float soft1 = ribbon(uv.y, c1 - 0.025, 0.050);
-                float soft2 = ribbon(uv.y, c2 - 0.018, 0.042);
-                float soft3 = ribbon(uv.y, c3 - 0.012, 0.035);
+                // Four curtains, wider and with stronger folds than before.
+                float w1 = sin(wx * 2.4 + t * 0.70 + sin(wx * 1.9 - t * 0.42) * 1.10);
+                float w2 = sin(wx * 3.6 - t * 0.52 + sin(wx * 2.4 + t * 0.38) * 0.90);
+                float w3 = sin(wx * 1.8 + t * 0.40 + sin(wx * 3.1 - t * 0.30) * 0.70);
+                float w4 = sin(wx * 5.0 - t * 0.62 + sin(wx * 2.2 + t * 0.50) * 0.55);
+                float c1 = 0.64 + w1 * 0.13;
+                float c2 = 0.52 + w2 * 0.11;
+                float c3 = 0.74 + w3 * 0.09;
+                float c4 = 0.42 + w4 * 0.07;
 
-                // Fine vertical rays create the pleated fabric look of real auroras.
-                float rayField = 0.5 + 0.5 * sin(x * 92.0 + sin(x * 8.0 + t * 0.8) * 4.0 + t * 0.35);
-                float rays = smoothstep(0.18, 0.94, rayField);
-                float variation = 0.58 + 0.42 * sin(x * 5.5 + t * 0.4) * sin(x * 2.3 - t * 0.22);
+                float r1 = ribbon(uv.y, c1, 0.048);
+                float r2 = ribbon(uv.y, c2, 0.040);
+                float r3 = ribbon(uv.y, c3, 0.032);
+                float r4 = ribbon(uv.y, c4, 0.026);
+                float s1 = ribbon(uv.y, c1 - 0.045, 0.115);
+                float s2 = ribbon(uv.y, c2 - 0.035, 0.095);
+                float s3 = ribbon(uv.y, c3 - 0.028, 0.075);
+                float s4 = ribbon(uv.y, c4 - 0.022, 0.060);
+
+                // Pleated rays, coarser than before so they do not shimmer on high-DPI panels.
+                float rayField = 0.5 + 0.5 * sin(wx * 46.0 + sin(wx * 5.0 + t * 0.9) * 3.4 + t * 0.8);
+                float rays = smoothstep(0.10, 0.96, rayField);
+                float variation = 0.55 + 0.45 * sin(wx * 3.4 + t * 0.5) * sin(wx * 1.7 - t * 0.35);
                 float filaments = rays * variation;
 
-                float curtain1 = (r1 * (0.52 + filaments * 0.9) + soft1 * 0.13);
-                float curtain2 = (r2 * (0.48 + filaments * 0.85) + soft2 * 0.12);
-                float curtain3 = (r3 * (0.42 + filaments * 0.8) + soft3 * 0.10);
-                float glow = (curtain1 + curtain2 + curtain3) * uIntensity;
+                float curtain1 = r1 * (0.40 + filaments * 0.85) + s1 * 0.16;
+                float curtain2 = r2 * (0.38 + filaments * 0.80) + s2 * 0.15;
+                float curtain3 = r3 * (0.34 + filaments * 0.75) + s3 * 0.13;
+                float curtain4 = r4 * (0.30 + filaments * 0.65) + s4 * 0.12;
+                float glow = (curtain1 + curtain2 + curtain3 + curtain4) * uIntensity;
 
-                vec3 color = vec3(0.002, 0.006, 0.018);
-                color += uLow * glow * 0.38;
-                color += uMid * (curtain1 * 0.68 + curtain2 * 0.8 + curtain3 * 0.55) * uIntensity;
-                color += uHigh * (pow(r1 * rays, 1.7) * 0.7 + pow(r2 * rays, 1.8) * 0.62 + pow(r3 * rays, 1.8) * 0.55) * uIntensity;
+                // Night sky with a faint horizon airglow so no band of the screen is dead.
+                vec3 color = vec3(0.004, 0.010, 0.028);
+                color += uLow * 0.05 * (1.0 - smoothstep(0.05, 0.60, uv.y)) * uIntensity;
 
-                // Sparse stars, with a subtle atmospheric gradient near the horizon.
-                float horizon = smoothstep(0.0, 0.42, uv.y) * (1.0 - smoothstep(0.82, 1.0, uv.y));
-                color *= 0.62 + horizon * 0.38;
-                float stars = step(0.9975, sin(x * 173.0 + uv.y * 251.0) * sin(x * 91.0 - uv.y * 139.0));
-                color += vec3(0.45, 0.62, 0.72) * stars * 0.22;
+                color += uMid * glow * 0.46;
+                color += uLow * glow * 0.26;
+                color += uHigh * (pow(r1 * rays, 1.6) * 0.60 + pow(r2 * rays, 1.7) * 0.48
+                                + pow(r3 * rays, 1.8) * 0.40 + pow(r4 * rays, 1.9) * 0.28) * uIntensity;
+
+                // Subtle crimson crown where the curtain meets the upper sky.
+                float crown = pow(max(0.0, 1.0 - abs(uv.y - c1 - 0.055) * 22.0), 2.4);
+                color += vec3(0.34, 0.07, 0.12) * crown * filaments * uIntensity * 0.40;
+
+                // Stable grid-scattered stars with per-star twinkle; hidden behind bright curtains.
+                vec2 g = vec2((x / aspect + 0.5) * 180.0 * aspect, uv.y * 180.0);
+                vec2 id = floor(g);
+                vec2 f = fract(g) - 0.5;
+                float rnd = hash(id);
+                vec2 pos = vec2(hash(id + 1.3), hash(id + 2.7)) * 0.72 - 0.36;
+                float twinkle = 0.55 + 0.45 * sin(uTime * (0.8 + rnd * 2.2) + rnd * 6.2831);
+                float star = (1.0 - smoothstep(0.02, 0.14, length(f - pos))) * step(0.90, rnd) * twinkle;
+                color += vec3(0.55, 0.68, 0.80) * star * 0.42 * (1.0 - min(1.0, glow * 0.85));
+
                 gl_FragColor = vec4(color, 1.0);
             }
         """

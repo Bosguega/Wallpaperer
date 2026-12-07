@@ -21,6 +21,7 @@ internal class NeonFluidRenderer(private val holder: SurfaceHolder, private val 
     @Volatile private var visible = true
     @Volatile private var width = 1
     @Volatile private var height = 1
+    @Volatile private var xOffset = 0f
     private val visibilityLock = Object()
     private var thread: Thread? = null
 
@@ -33,6 +34,10 @@ internal class NeonFluidRenderer(private val holder: SurfaceHolder, private val 
     fun resize(w: Int, h: Int) {
         width = max(1, w)
         height = max(1, h)
+    }
+
+    fun setOffset(x: Float) {
+        xOffset = x
     }
 
     fun pause() {
@@ -101,14 +106,17 @@ internal class NeonFluidRenderer(private val holder: SurfaceHolder, private val 
             val primary = GLES20.glGetUniformLocation(program, "uPrimary")
             val secondary = GLES20.glGetUniformLocation(program, "uSecondary")
             val accent = GLES20.glGetUniformLocation(program, "uAccent")
-            val palette = NeonFluidSettings.PALETTES[NeonFluidSettings.paletteIndex(appContext)]
-            val speedFactor = NeonFluidSettings.speedMultiplier(appContext)
-            val intensityFactor = NeonFluidSettings.intensityMultiplier(appContext)
+            val offset = GLES20.glGetUniformLocation(program, "uOffset")
+            var palette = NeonFluidSettings.PALETTES[NeonFluidSettings.paletteIndex(appContext)]
+            var speedFactor = NeonFluidSettings.speedMultiplier(appContext)
+            var intensityFactor = NeonFluidSettings.intensityMultiplier(appContext)
+            var reloadSettings = false
             val vertices = floatBuffer(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
             val start = System.nanoTime()
 
             while (running) {
                 if (!visible || !holder.surface.isValid) {
+                    reloadSettings = true
                     try {
                         synchronized(visibilityLock) {
                             while (running && (!visible || !holder.surface.isValid)) {
@@ -120,6 +128,13 @@ internal class NeonFluidRenderer(private val holder: SurfaceHolder, private val 
                     }
                     continue
                 }
+                if (reloadSettings) {
+                    // Re-read preferences so changes made in the settings screen apply live.
+                    palette = NeonFluidSettings.PALETTES[NeonFluidSettings.paletteIndex(appContext)]
+                    speedFactor = NeonFluidSettings.speedMultiplier(appContext)
+                    intensityFactor = NeonFluidSettings.intensityMultiplier(appContext)
+                    reloadSettings = false
+                }
                 GLES20.glViewport(0, 0, width, height)
                 GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
                 GLES20.glUseProgram(program)
@@ -130,6 +145,7 @@ internal class NeonFluidRenderer(private val holder: SurfaceHolder, private val 
                 GLES20.glUniform1f(time, elapsed)
                 GLES20.glUniform1f(speed, speedFactor)
                 GLES20.glUniform1f(intensity, intensityFactor)
+                GLES20.glUniform1f(offset, xOffset)
                 setColorUniform(primary, palette.primary)
                 setColorUniform(secondary, palette.secondary)
                 setColorUniform(accent, palette.accent)
@@ -206,10 +222,11 @@ internal class NeonFluidRenderer(private val holder: SurfaceHolder, private val 
             uniform vec3 uPrimary;
             uniform vec3 uSecondary;
             uniform vec3 uAccent;
+            uniform float uOffset;
 
             void main() {
                 vec2 uv = gl_FragCoord.xy / uResolution.xy;
-                vec2 p = (uv - 0.5) * vec2(uResolution.x / uResolution.y, 1.0);
+                vec2 p = (uv - 0.5 - vec2((uOffset - 0.5) * 0.08, 0.0)) * vec2(uResolution.x / uResolution.y, 1.0);
                 float t = uTime * 0.22 * uSpeed;
 
                 // Smooth trigonometric domain warping avoids the visible lattice
