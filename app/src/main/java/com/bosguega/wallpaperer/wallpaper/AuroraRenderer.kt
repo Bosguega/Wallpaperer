@@ -9,7 +9,6 @@ import android.util.Log
 import android.view.SurfaceHolder
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.nio.FloatBuffer
 import kotlin.math.max
 
 internal class AuroraRenderer(private val holder: SurfaceHolder, private val appContext: Context) {
@@ -152,32 +151,51 @@ internal class AuroraRenderer(private val holder: SurfaceHolder, private val app
             uniform vec3 uMid;
             uniform vec3 uHigh;
 
+            float ribbon(float y, float center, float width) {
+                float d = (y - center) / width;
+                return exp(-d * d);
+            }
+
             void main() {
                 vec2 uv = gl_FragCoord.xy / uResolution.xy;
-                float t = uTime * 0.16 * uSpeed;
+                float t = uTime * 0.13 * uSpeed;
                 float aspect = uResolution.x / uResolution.y;
                 float x = (uv.x - 0.5) * aspect;
 
-                float curtainA = sin(x * 3.1 + sin(x * 2.2 + t * 0.65) * 0.8 + t) * 0.12;
-                float curtainB = sin(x * 5.0 - sin(x * 1.7 - t * 0.45) * 0.7 - t * 0.7) * 0.075;
-                float curtainC = sin(x * 1.8 + t * 0.32) * 0.11;
-                float center = 0.53 + curtainA + curtainB + curtainC;
-                float width = 0.12 + 0.035 * sin(x * 2.5 + t * 0.4);
-                float bandDistance = (uv.y - center) / width;
-                float veilDistance = (uv.y - (center - 0.12)) / (width * 2.5);
-                float band = exp(-(bandDistance * bandDistance));
-                float veil = exp(-(veilDistance * veilDistance)) * 0.28;
-                float rays = 0.5 + 0.5 * sin(x * 25.0 + sin(x * 6.0 + t) * 3.0);
-                float folds = smoothstep(0.12, 0.95, rays) * band * 0.34;
-                float glow = clamp((band + veil + folds) * uIntensity, 0.0, 1.35);
+                // Three separate, narrow curtains with independently moving folds.
+                float wave1 = sin(x * 2.8 + t * 0.65 + sin(x * 1.7 - t * 0.3) * 0.8);
+                float wave2 = sin(x * 4.1 - t * 0.48 + sin(x * 2.1 + t * 0.25) * 0.65);
+                float wave3 = sin(x * 2.0 + t * 0.32 + sin(x * 3.0 - t * 0.2) * 0.45);
+                float c1 = 0.62 + wave1 * 0.055;
+                float c2 = 0.54 + wave2 * 0.045;
+                float c3 = 0.70 + wave3 * 0.035;
 
-                vec3 color = vec3(0.003, 0.009, 0.025);
-                color += uLow * glow * 0.42;
-                color += uMid * (band * 0.72 + veil * 0.4) * uIntensity;
-                color += uHigh * (folds + pow(band, 3.0) * 0.48) * uIntensity;
+                float r1 = ribbon(uv.y, c1, 0.020);
+                float r2 = ribbon(uv.y, c2, 0.016);
+                float r3 = ribbon(uv.y, c3, 0.013);
+                float soft1 = ribbon(uv.y, c1 - 0.025, 0.050);
+                float soft2 = ribbon(uv.y, c2 - 0.018, 0.042);
+                float soft3 = ribbon(uv.y, c3 - 0.012, 0.035);
 
-                float horizon = smoothstep(0.0, 0.38, uv.y) * (1.0 - smoothstep(0.78, 1.0, uv.y));
-                color *= 0.55 + horizon * 0.45;
+                // Fine vertical rays create the pleated fabric look of real auroras.
+                float rayField = 0.5 + 0.5 * sin(x * 92.0 + sin(x * 8.0 + t * 0.8) * 4.0 + t * 0.35);
+                float rays = smoothstep(0.18, 0.94, rayField);
+                float variation = 0.58 + 0.42 * sin(x * 5.5 + t * 0.4) * sin(x * 2.3 - t * 0.22);
+                float filaments = rays * variation;
+
+                float curtain1 = (r1 * (0.52 + filaments * 0.9) + soft1 * 0.13);
+                float curtain2 = (r2 * (0.48 + filaments * 0.85) + soft2 * 0.12);
+                float curtain3 = (r3 * (0.42 + filaments * 0.8) + soft3 * 0.10);
+                float glow = (curtain1 + curtain2 + curtain3) * uIntensity;
+
+                vec3 color = vec3(0.002, 0.006, 0.018);
+                color += uLow * glow * 0.38;
+                color += uMid * (curtain1 * 0.68 + curtain2 * 0.8 + curtain3 * 0.55) * uIntensity;
+                color += uHigh * (pow(r1 * rays, 1.7) * 0.7 + pow(r2 * rays, 1.8) * 0.62 + pow(r3 * rays, 1.8) * 0.55) * uIntensity;
+
+                // Sparse stars, with a subtle atmospheric gradient near the horizon.
+                float horizon = smoothstep(0.0, 0.42, uv.y) * (1.0 - smoothstep(0.82, 1.0, uv.y));
+                color *= 0.62 + horizon * 0.38;
                 float stars = step(0.9975, sin(x * 173.0 + uv.y * 251.0) * sin(x * 91.0 - uv.y * 139.0));
                 color += vec3(0.45, 0.62, 0.72) * stars * 0.22;
                 gl_FragColor = vec4(color, 1.0);
