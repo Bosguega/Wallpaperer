@@ -163,7 +163,7 @@ internal class DeepOceanRenderer(private val holder: SurfaceHolder, private val 
                 tentacles = 0.0;
                 float y = -q.y;
                 if (q.y < -0.035 && q.y > -0.23) {
-                    float fade = smoothstep(-0.035, -0.075, q.y) * (1.0 - smoothstep(-0.18, -0.23, q.y));
+                    float fade = (1.0 - smoothstep(-0.075, -0.035, q.y)) * smoothstep(-0.23, -0.18, q.y);
                     float d1 = abs(q.x - sin(y * 17.0 + phase) * 0.014);
                     float d2 = abs(q.x - 0.025 - sin(y * 13.0 + phase + 1.7) * 0.012);
                     float d3 = abs(q.x + 0.026 - sin(y * 15.0 + phase + 3.1) * 0.010);
