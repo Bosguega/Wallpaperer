@@ -23,6 +23,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import com.bosguega.wallpaperer.wallpaper.NeonFluidWallpaperService
 import com.bosguega.wallpaperer.wallpaper.AuroraWallpaperService
+import com.bosguega.wallpaperer.wallpaper.DeepOceanWallpaperService
 
 class MainActivity : Activity() {
     private val pageColor = Color.rgb(8, 10, 24)
@@ -58,7 +59,7 @@ class MainActivity : Activity() {
             text = "Sua coleção"; textSize = 19f; setTextColor(Color.WHITE); setTypeface(typeface, Typeface.BOLD)
         })
         section.addView(TextView(this).apply {
-            text = "2 disponíveis"; textSize = 12f; setTextColor(mutedColor); gravity = Gravity.CENTER
+            text = "3 disponíveis"; textSize = 12f; setTextColor(mutedColor); gravity = Gravity.CENTER
             background = rounded(Color.rgb(29, 34, 58), 50); setPadding(dp(11), dp(6), dp(11), dp(6))
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(12) })
         content.addView(section)
@@ -173,6 +174,46 @@ class MainActivity : Activity() {
                 paint.style = Paint.Style.STROKE; paint.strokeWidth = dp(3).toFloat(); paint.strokeCap = Paint.Cap.ROUND
                 paint.shader = LinearGradient(0f, 0f, w, h, colors[i], colors[(i + 1) % colors.size], Shader.TileMode.CLAMP)
                 canvas.drawPath(path, paint); paint.shader = null
+            }
+        }
+        private fun dp(value: Int) = value * resources.displayMetrics.density
+    }
+
+
+    private class DeepOceanPreviewView(context: android.content.Context) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat(); val h = height.toFloat()
+            paint.shader = LinearGradient(0f, 0f, 0f, h,
+                intArrayOf(Color.rgb(2, 10, 27), Color.rgb(3, 37, 62), Color.rgb(1, 13, 31)), null, Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, w, h, paint); paint.shader = null
+            for (i in 0..2) {
+                val x = w * (0.24f + i * 0.27f)
+                val y = h * (0.32f + (i % 2) * 0.22f)
+                val scale = 0.72f + i * 0.13f
+                paint.color = Color.argb(45, 45, 205, 245)
+                canvas.drawOval(x - dp(24) * scale, y - dp(15) * scale, x + dp(24) * scale, y + dp(17) * scale, paint)
+                paint.color = Color.rgb(80, 220, 255)
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = dp(2).toFloat()
+                canvas.drawArc(x - dp(24) * scale, y - dp(15) * scale, x + dp(24) * scale, y + dp(20) * scale, 180f, 180f, false, paint)
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = dp(1).toFloat(); paint.alpha = 180
+                for (t in -1..2) {
+                    val path = Path().apply {
+                        moveTo(x + t * dp(9) * scale, y + dp(10) * scale)
+                        cubicTo(x + (t - 1) * dp(12) * scale, y + dp(28) * scale,
+                            x + (t + 2) * dp(8) * scale, y + dp(39) * scale,
+                            x + (t + 1) * dp(10) * scale, y + dp(58) * scale)
+                    }
+                    canvas.drawPath(path, paint)
+                }
+                paint.style = Paint.Style.FILL; paint.alpha = 255
+            }
+            for (i in 0..22) {
+                val x = (i * 67 % 101) / 101f * w
+                val y = (i * 43 % 97) / 97f * h
+                paint.color = Color.argb(100 + i % 5 * 25, 80, 205, 235)
+                canvas.drawCircle(x, y, dp(1 + i % 2).toFloat(), paint)
             }
         }
         private fun dp(value: Int) = value * resources.displayMetrics.density
