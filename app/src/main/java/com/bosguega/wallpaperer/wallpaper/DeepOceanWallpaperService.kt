@@ -17,6 +17,10 @@ class DeepOceanWallpaperService : WallpaperService() {
             super.onSurfaceChanged(holder, format, width, height)
             renderer?.resize(width, height)
         }
+        override fun onOffsetsChanged(xOffset: Float, yOffset: Float, xStep: Float, yStep: Float, xPixels: Int, yPixels: Int) {
+            super.onOffsetsChanged(xOffset, yOffset, xStep, yStep, xPixels, yPixels)
+            renderer?.setOffset(xOffset)
+        }
         override fun onVisibilityChanged(visible: Boolean) {
             super.onVisibilityChanged(visible)
             if (visible) renderer?.resume() else renderer?.pause()
