@@ -2,4 +2,6 @@
     <string name="app_name">Wallpaperer</string>
     <string name="neon_fluid_description">Neon Fluid — papel de parede animado</string>
     <string name="aurora_description">Aurora Boreal — papel de parede animado</string>
-    <string name="deep_ocean_description">Deep Ocean — papel de parede animado</string>\n</resources>
+    <string name="deep_ocean_description">Deep Ocean — papel de parede animado</string>
+    <string name="thunderstorm_description">Thunderstorm — papel de parede animado</string>
+</resources>
