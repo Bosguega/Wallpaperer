@@ -17,6 +17,7 @@
         </activity>
         <activity android:name=".NeonFluidSettingsActivity" android:exported="false" />
         <activity android:name=".AuroraSettingsActivity" android:exported="false" />
+        <activity android:name=".DeepOceanSettingsActivity" android:exported="false" />
 
         <service
             android:name=".wallpaper.NeonFluidWallpaperService"
@@ -33,6 +34,18 @@
             android:exported="true">
             <intent-filter><action android:name="android.service.wallpaper.WallpaperService" /></intent-filter>
             <meta-data android:name="android.service.wallpaper" android:resource="@xml/aurora_wallpaper" />
+        </service>
+        <service
+            android:name=".wallpaper.DeepOceanWallpaperService"
+            android:label="Deep Ocean"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/deep_ocean_wallpaper" />
         </service>
     </application>
 </manifest>
