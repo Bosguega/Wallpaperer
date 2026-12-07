@@ -179,7 +179,7 @@ class NeonFluidSettingsActivity : Activity() {
 
     private fun speedDescription(progress: Int): String = when {
         progress < 25 -> "Lenta"
-        progress < 65 -> " equilibrada".trim()
+        progress < 65 -> "Equilibrada"
         else -> "Rápida"
     }
 
