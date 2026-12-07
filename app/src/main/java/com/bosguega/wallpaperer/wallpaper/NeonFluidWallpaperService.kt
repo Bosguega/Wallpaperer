@@ -12,7 +12,7 @@ class NeonFluidWallpaperService : WallpaperService() {
         override fun onSurfaceCreated(holder: SurfaceHolder) {
             super.onSurfaceCreated(holder)
             renderer?.stop()
-            renderer = NeonFluidRenderer(holder).also { it.start() }
+            renderer = NeonFluidRenderer(holder, applicationContext).also { it.start() }
         }
 
         override fun onSurfaceChanged(
