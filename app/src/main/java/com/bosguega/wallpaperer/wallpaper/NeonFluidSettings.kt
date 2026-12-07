@@ -17,10 +17,10 @@ internal object NeonFluidSettings {
     )
 
     val PALETTES = listOf(
-        Palette("Oceano", Color.rgb(18, 184, 232), Color.rgb(91, 75, 255), Color.rgb(0, 130, 210)),
-        Palette("Aurora", Color.rgb(36, 214, 160), Color.rgb(28, 143, 168), Color.rgb(12, 112, 100)),
-        Palette("Pôr do sol", Color.rgb(255, 138, 61), Color.rgb(255, 63, 145), Color.rgb(170, 55, 100)),
-        Palette("Violeta", Color.rgb(168, 85, 247), Color.rgb(236, 72, 153), Color.rgb(100, 45, 160))
+        Palette("Oceano", Color.rgb(91, 75, 255), Color.rgb(18, 184, 232), Color.rgb(255, 48, 190)),
+        Palette("Aurora", Color.rgb(12, 112, 100), Color.rgb(36, 214, 160), Color.rgb(145, 255, 190)),
+        Palette("Pôr do sol", Color.rgb(170, 55, 100), Color.rgb(255, 138, 61), Color.rgb(255, 63, 145)),
+        Palette("Violeta", Color.rgb(100, 45, 160), Color.rgb(168, 85, 247), Color.rgb(236, 72, 153))
     )
 
     fun paletteIndex(context: Context): Int =
