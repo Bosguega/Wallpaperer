@@ -16,7 +16,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".NeonFluidSettingsActivity" android:exported="false" />
-        <activity android:name=".AuroraSettingsActivity" android:exported="false" />
+        <activity android:name=".AuroraSettingsActivity" android:exported="false" />\n        <activity android:name=".DeepOceanSettingsActivity" android:exported="false" />
 
         <service
             android:name=".wallpaper.NeonFluidWallpaperService"
