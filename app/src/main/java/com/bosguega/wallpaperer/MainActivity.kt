@@ -110,6 +110,21 @@ class MainActivity : Activity() {
             setTextColor(mutedColor)
             setLineSpacing(dp(2).toFloat(), 1f)
         }, margin(top = 6))
+        val customizeButton = Button(this).apply {
+            text = "Personalizar"
+            isAllCaps = false
+            textSize = 15f
+            setTextColor(Color.rgb(105, 211, 255))
+            background = rounded(Color.rgb(29, 34, 58), 14)
+            setPadding(dp(12), dp(5), dp(12), dp(5))
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, NeonFluidSettingsActivity::class.java))
+            }
+        }
+        details.addView(customizeButton, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
+        ).apply { topMargin = dp(17) })
+
         val applyButton = Button(this).apply {
             text = "Pré-visualizar e aplicar"
             isAllCaps = false
@@ -121,7 +136,7 @@ class MainActivity : Activity() {
         }
         details.addView(applyButton, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(52)
-        ).apply { topMargin = dp(17) })
+        ).apply { topMargin = dp(10) })
         card.addView(details)
         content.addView(card, margin(top = 14))
 
