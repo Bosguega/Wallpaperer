@@ -29,7 +29,7 @@ internal object NeonFluidSettings {
 
     fun speedProgress(context: Context): Int =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getInt(KEY_SPEED, 43).coerceIn(0, 100)
+            .getInt(KEY_SPEED, 38).coerceIn(0, 100)
 
     fun intensityProgress(context: Context): Int =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
