@@ -16,7 +16,7 @@ import kotlin.math.max
  * Small EGL renderer for the live wallpaper surface.
  * Rendering pauses whenever Android hides the wallpaper.
  */
-internal class NeonFluidRenderer(private val holder: SurfaceHolder, private val context: Context) {
+internal class NeonFluidRenderer(private val holder: SurfaceHolder, private val appContext: Context) {
     @Volatile private var running = false
     @Volatile private var visible = true
     @Volatile private var width = 1
@@ -101,9 +101,9 @@ internal class NeonFluidRenderer(private val holder: SurfaceHolder, private val 
             val primary = GLES20.glGetUniformLocation(program, "uPrimary")
             val secondary = GLES20.glGetUniformLocation(program, "uSecondary")
             val accent = GLES20.glGetUniformLocation(program, "uAccent")
-            val palette = NeonFluidSettings.PALETTES[NeonFluidSettings.paletteIndex(context)]
-            val speedFactor = NeonFluidSettings.speedMultiplier(context)
-            val intensityFactor = NeonFluidSettings.intensityMultiplier(context)
+            val palette = NeonFluidSettings.PALETTES[NeonFluidSettings.paletteIndex(appContext)]
+            val speedFactor = NeonFluidSettings.speedMultiplier(appContext)
+            val intensityFactor = NeonFluidSettings.intensityMultiplier(appContext)
             val vertices = floatBuffer(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
             val start = System.nanoTime()
 
