@@ -121,6 +121,33 @@ class MainActivity : Activity() {
         auroraCard.addView(auroraDetails)
         content.addView(auroraCard, margin(top = 16))
 
+        val oceanCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = rounded(Color.rgb(10, 25, 43), 22); clipToOutline = true
+        }
+        oceanCard.addView(DeepOceanPreviewView(this), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(190)))
+        val oceanDetails = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(16), dp(18), dp(18))
+        }
+        oceanDetails.addView(TextView(this).apply {
+            text = "Deep Ocean"; textSize = 21f; setTextColor(Color.WHITE); setTypeface(typeface, Typeface.BOLD)
+        })
+        oceanDetails.addView(TextView(this).apply {
+            text = "Um oceano profundo iluminado por águas-vivas bioluminescentes."
+            textSize = 14f; setTextColor(mutedColor); setLineSpacing(dp(2).toFloat(), 1f)
+        }, margin(top = 6))
+        oceanDetails.addView(Button(this).apply {
+            text = "Personalizar"; isAllCaps = false; textSize = 15f
+            setTextColor(Color.rgb(100, 220, 255)); background = rounded(Color.rgb(20, 52, 75), 14)
+            setOnClickListener { startActivity(Intent(this@MainActivity, DeepOceanSettingsActivity::class.java)) }
+        }, buttonLayout(48, 17))
+        oceanDetails.addView(Button(this).apply {
+            text = "Pré-visualizar e aplicar"; isAllCaps = false; textSize = 15f
+            setTextColor(Color.WHITE); background = rounded(Color.rgb(20, 112, 158), 14)
+            setOnClickListener { openWallpaperPreview(DeepOceanWallpaperService::class.java) }
+        }, buttonLayout(52, 10))
+        oceanCard.addView(oceanDetails)
+        content.addView(oceanCard, margin(top = 16))
+
         content.addView(TextView(this).apply {
             text = "Mais wallpapers estão a caminho ✨"; textSize = 13f
             setTextColor(Color.rgb(125, 133, 161)); gravity = Gravity.CENTER
